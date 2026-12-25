@@ -40,7 +40,7 @@ class Fixture(dir: File) : AutoCloseable {
     val network = FakeNetwork()
     val device = FakeDevice()
     val scheduler = FakeScheduler()
-    val blobs = Blobs(File(dir, "blobs")) { file -> if (file.readText() == BROKEN) null else Bounds("image/jpeg", 1000, 2000) }
+    val blobs = Blobs(File(dir, "blobs"), bounds = { file -> if (file.readText() == BROKEN) null else Bounds("image/jpeg", 1000, 2000) })
     val stateFile = File(dir, "state.json")
     var time = 0L
 

@@ -105,6 +105,14 @@ class MoeWallpaperService : WallpaperService() {
 
     private data class View(val blob: String, val extra: Float, val rtl: Boolean)
 
+    private class Playback(val view: View, val session: MotionSession, val fps: Int) {
+        var currentBitmap: Bitmap? = null
+        var backBitmap: Bitmap? = null
+        var loopSeen = 0
+        var lastFrameNs = 0L
+        var fadeStartNs = 0L
+    }
+
     private data class Scene(val view: View?, val appearance: Appearance)
 
     private data class Look(val blob: String?, val appearance: Appearance)
@@ -144,14 +152,6 @@ class MoeWallpaperService : WallpaperService() {
         private val tick = Choreographer.FrameCallback { draw() }
         private val watch = Choreographer.FrameCallback { lock(keyguard.isKeyguardLocked, animate = true) }
         private val motionTick = Choreographer.FrameCallback { playFrame() }
-
-        private class Playback(val view: View, val session: MotionSession, val fps: Int) {
-            var currentBitmap: Bitmap? = null
-            var backBitmap: Bitmap? = null
-            var loopSeen = 0
-            var lastFrameNs = 0L
-            var fadeStartNs = 0L
-        }
 
         private var playback: Playback? = null
         private val motionFailed = HashSet<View>()

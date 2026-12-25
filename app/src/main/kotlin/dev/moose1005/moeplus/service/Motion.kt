@@ -2,7 +2,6 @@ package dev.moose1005.moeplus.service
 
 import android.graphics.Bitmap
 import android.graphics.ColorSpace
-import android.graphics.ImageFormat
 import android.hardware.HardwareBuffer
 import android.media.ImageReader
 import android.media.MediaCodec
@@ -45,7 +44,7 @@ class MotionSession(file: File, val rotation: Int) : AutoCloseable {
         val width = format.getInteger(MediaFormat.KEY_WIDTH)
         val height = format.getInteger(MediaFormat.KEY_HEIGHT)
         reader = ImageReader.newInstance(
-            width, height, ImageFormat.RGBA_8888, MAX_IMAGES,
+            width, height, HardwareBuffer.RGBA_8888, MAX_IMAGES,
             HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or HardwareBuffer.USAGE_GPU_COLOR_OUTPUT,
         )
         codec = MediaCodec.createDecoderByType(mime)

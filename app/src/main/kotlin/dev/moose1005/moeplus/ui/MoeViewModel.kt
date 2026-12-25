@@ -27,6 +27,7 @@ import dev.moose1005.moeplus.model.withFavorite
 import dev.moose1005.moeplus.model.withFavoriteAt
 import dev.moose1005.moeplus.model.withFavoriteOrder
 import dev.moose1005.moeplus.model.withFeed
+import dev.moose1005.moeplus.model.withMotion
 import dev.moose1005.moeplus.model.withPixiv
 import dev.moose1005.moeplus.model.withSource
 import dev.moose1005.moeplus.model.withSourceOrder

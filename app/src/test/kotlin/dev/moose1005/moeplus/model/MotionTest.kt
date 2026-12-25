@@ -2,6 +2,7 @@ package dev.moose1005.moeplus.model
 
 import dev.moose1005.moeplus.data.decodeUpgraded
 import dev.moose1005.moeplus.data.moeJson
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

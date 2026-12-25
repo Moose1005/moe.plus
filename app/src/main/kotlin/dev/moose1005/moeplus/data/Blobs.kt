@@ -14,6 +14,7 @@ import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.coroutineContext
 
 data class Blob(val hash: String, val bytes: Long, val mime: String, val width: Int, val height: Int)
 
@@ -22,6 +23,8 @@ data class Bounds(val mime: String, val width: Int, val height: Int)
 data class VideoInfo(val mime: String, val width: Int, val height: Int, val durationMs: Long, val fps: Int, val rotation: Int)
 
 data class MotionBlob(val video: Blob, val poster: Blob, val info: VideoInfo)
+
+private const val POSTER_QUALITY = 90
 
 fun decodeBounds(file: File): Bounds? {
     val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -153,7 +156,7 @@ class Blobs(
             file.outputStream().use { output ->
                 val buffer = ByteArray(64 * 1024)
                 while (true) {
-                    ensureActive()
+                    coroutineContext.ensureActive()
                     val read = input.read(buffer)
                     if (read < 0) break
                     bytes += read
@@ -210,6 +213,5 @@ class Blobs(
     }
     private companion object {
         const val MAX_BYTES = 64L * 1024 * 1024
-        const val POSTER_QUALITY = 90
     }
 }
