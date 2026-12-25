@@ -1,11 +1,16 @@
 # Releasing
 
+> **Fork note (Moe+):** the F-Droid verification step below assumes the
+> upstream WallpaperMoe recipe in fdroiddata. Moe+ has no fdroiddata recipe
+> yet. Until it does, skip step 3 and publish through GitHub. Debug APKs for
+> device testing need no production keystore.
+
 ## One-time setup
 
 Put the production keystore in `~/.gradle/gradle.properties`:
 
 ```properties
-moe.storeFile=/absolute/path/to/wallpaper-moe.jks
+moe.storeFile=/absolute/path/to/moe-plus.jks
 moe.storePassword=...
 moe.keyAlias=...
 moe.keyPassword=...

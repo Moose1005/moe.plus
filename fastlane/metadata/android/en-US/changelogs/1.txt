@@ -1,3 +1,1 @@
-First release.
-
-Wallpaper Moe changes your wallpaper automatically, drawing from wallhaven.cc, Nekos.best, Xiaomi's public wallpaper channels, or the wallpapers you hearted. It runs as a live wallpaper and changes automatically when the screen turns off, as often as every screen-off event or as rarely as once a day.
+1.0.0 - First Moe+ release. Fork of WallpaperMoe 2.1.0. Adds MP4/GIF motion wallpapers: hardware decoding, poster-first instant swaps, per-screen still/animated control, fold-aware rendering.

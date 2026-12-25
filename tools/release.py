@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create a signed Wallpaper Moe release from a local, Nix-provided toolchain."""
+"""Create a signed Moe+ release from a local, Nix-provided toolchain."""
 
 from __future__ import annotations
 
@@ -25,12 +25,12 @@ VERSION_FILE = Path("version.properties")
 FASTLANE = Path("fastlane/metadata/android")
 RELEASE_OUTPUT = Path("app/build/outputs/apk/release")
 DIST = Path("dist")
-APPLICATION_ID = "dev.leeeet.wallpapermoe"
+APPLICATION_ID = "dev.moose1005.moeplus"
 FDROID_IMAGE = "registry.gitlab.com/fdroid/fdroidserver:buildserver-trixie"
 FDROIDDATA = "https://gitlab.com/fdroid/fdroiddata.git"
 FDROIDSERVER = "https://gitlab.com/fdroid/fdroidserver.git"
 FDROID_JOB = "fdroid build"
-FDROID_GRADLE_HOME = "wallpapermoe-fdroid-gradle"
+FDROID_GRADLE_HOME = "moeplus-fdroid-gradle"
 FDROID_SUCCESS = "compared built binary to supplied reference binary successfully"
 
 
@@ -163,7 +163,7 @@ def require_tools() -> None:
 def enter_repository() -> Path:
     top = optional_output("git", "rev-parse", "--show-toplevel")
     if top is None:
-        raise ReleaseError("run this command from the Wallpaper Moe Git repository")
+        raise ReleaseError("run this command from the Moe+ Git repository")
     root = Path(top).resolve()
     os.chdir(root)
     for required in (
@@ -333,7 +333,7 @@ def point_recipe_at(recipe: str, base: str) -> tuple[str, str]:
 
 def fdroid_cache() -> Path:
     root = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
-    return root / "wallpapermoe"
+    return root / "moeplus"
 
 
 def fdroiddata_checkout(version: Version) -> Path:
@@ -352,7 +352,7 @@ def fdroiddata_checkout(version: Version) -> Path:
         "--quiet",
         "--force",
         "-B",
-        f"wallpapermoe-{version.tag}",
+        f"moeplus-{version.tag}",
         "origin/master",
     )
     git("-C", str(data), "clean", "--quiet", "-dffx")
@@ -377,7 +377,7 @@ def certificate_authority(directory: Path) -> tuple[Path, Path, Path]:
             "-days",
             "1",
             "-subj",
-            "/CN=Wallpaper Moe release check",
+            "/CN=Moe+ release check",
             "-addext",
             "basicConstraints=critical,CA:TRUE",
             "-addext",
@@ -482,7 +482,7 @@ def verify_fdroid_build(version: Version, asset: Path) -> None:
             "tag",
             "--annotate",
             "--message",
-            f"Wallpaper Moe {version.tag}",
+            f"Moe+ {version.tag}",
             version.tag,
             "HEAD",
         )
@@ -502,7 +502,7 @@ def verify_fdroid_build(version: Version, asset: Path) -> None:
             )
             identity = (
                 "-c",
-                "user.name=Wallpaper Moe release",
+                "user.name=Moe+ release",
                 "-c",
                 "user.email=release@localhost",
                 "-c",
@@ -629,7 +629,7 @@ def ensure_signed_tag(version: Version) -> None:
     head = git_output("rev-parse", "HEAD")
     existing = tag_target(version.tag)
     if existing is None:
-        git("tag", "-s", version.tag, "-m", f"Wallpaper Moe {version.tag}")
+        git("tag", "-s", version.tag, "-m", f"Moe+ {version.tag}")
     elif existing != head:
         raise ReleaseError(f"{version.tag} already points to another commit")
     git("verify-tag", version.tag)
@@ -766,7 +766,7 @@ def release(kind: str) -> None:
 def parser() -> argparse.ArgumentParser:
     value = argparse.ArgumentParser(
         prog="nix run .#release --",
-        description="Bump, build, sign, verify with F-Droid, tag, push, and draft a Wallpaper Moe release.",
+        description="Bump, build, sign, verify with F-Droid, tag, push, and draft a Moe+ release.",
     )
     value.add_argument("bump", choices=("patch", "minor", "major"))
     return value

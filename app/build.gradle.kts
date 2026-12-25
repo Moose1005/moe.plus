@@ -18,7 +18,7 @@ require(signingReady || signing.values.all { it == null }) {
 }
 
 android {
-    namespace = "dev.leeeet.wallpapermoe"
+    namespace = "dev.moose1005.moeplus"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2
@@ -27,7 +27,7 @@ android {
     buildToolsVersion = "37.0.0"
 
     defaultConfig {
-        applicationId = "dev.leeeet.wallpapermoe"
+        applicationId = "dev.moose1005.moeplus"
         minSdk = 34
         targetSdk = 37
         versionCode = version.getProperty("versionCode").toInt()

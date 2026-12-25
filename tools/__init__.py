@@ -1,1 +1,1 @@
-"""Wallpaper Moe repository tooling."""
+"""Moe+ repository tooling."""

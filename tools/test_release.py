@@ -98,7 +98,7 @@ class AssetTest(unittest.TestCase):
                 0,
                 stdout=(
                     "Verified using v3 scheme (APK Signature Scheme v3): true\n"
-                    "Signer #1 certificate DN: CN=Wallpaper Moe"
+                    "Signer #1 certificate DN: CN=Moe+"
                 ),
                 stderr="",
             )
@@ -109,7 +109,7 @@ class AssetTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             release_output, dist = self.paths(directory)
             dist.mkdir()
-            (dist / "wallpaper-moe-v1.3.0.apk").write_bytes(b"an earlier release")
+            (dist / "moe-plus-v1.3.0.apk").write_bytes(b"an earlier release")
             with (
                 mock.patch.object(release, "RELEASE_OUTPUT", release_output),
                 mock.patch.object(release, "DIST", dist),
@@ -121,7 +121,7 @@ class AssetTest(unittest.TestCase):
             ):
                 asset = release.build_asset(Version(1, 4, 0, 12))
 
-            self.assertEqual(asset.name, "wallpaper-moe-v1.4.0.apk")
+            self.assertEqual(asset.name, "moe-plus-v1.4.0.apk")
             self.assertEqual(asset.read_bytes(), b"signed apk")
             self.assertEqual([path.name for path in dist.iterdir()], [asset.name])
             gradle = command.call_args_list[0].args
@@ -209,9 +209,9 @@ class AssetTest(unittest.TestCase):
 class FdroidTest(unittest.TestCase):
     RECIPE = (
         "RepoType: git\n"
-        "Repo: https://github.com/LeeeeT/WallpaperMoe\n"
+        "Repo: https://github.com/Moose1005/moe.plus\n"
         "Binaries: \n"
-        "  https://github.com/LeeeeT/WallpaperMoe/releases/download/v%v/wallpaper-moe-v%v.apk\n"
+        "  https://github.com/Moose1005/moe.plus/releases/download/v%v/moe-plus-v%v.apk\n"
         "\n"
         "Builds:\n"
         "  - versionName: 1.0.0\n"
@@ -219,12 +219,12 @@ class FdroidTest(unittest.TestCase):
 
     def test_points_only_repo_and_binaries_at_the_local_release(self):
         recipe, binary = release.point_recipe_at(self.RECIPE, "https://127.0.0.1:4443")
-        self.assertEqual(binary, "wallpaper-moe-v%v.apk")
+        self.assertEqual(binary, "moe-plus-v%v.apk")
         self.assertEqual(
             recipe,
             "RepoType: git\n"
             "Repo: https://127.0.0.1:4443/source.git\n"
-            "Binaries: https://127.0.0.1:4443/wallpaper-moe-v%v.apk\n"
+            "Binaries: https://127.0.0.1:4443/moe-plus-v%v.apk\n"
             "\n"
             "Builds:\n"
             "  - versionName: 1.0.0\n",
@@ -238,11 +238,11 @@ class FdroidTest(unittest.TestCase):
 
     def test_fails_unless_the_fdroid_job_compares_the_binary_successfully(self):
         with tempfile.TemporaryDirectory() as directory:
-            asset = Path(directory) / "wallpaper-moe-v2.0.0.apk"
+            asset = Path(directory) / "moe-plus-v2.0.0.apk"
             asset.write_bytes(b"signed apk")
             data = Path(directory) / "fdroiddata"
             (data / "metadata").mkdir(parents=True)
-            recipe = data / "metadata" / "dev.leeeet.wallpapermoe.yml"
+            recipe = data / "metadata" / "dev.moose1005.moeplus.yml"
             recipe.write_text(self.RECIPE)
 
             def run(*parts, **kwargs):

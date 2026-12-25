@@ -1,4 +1,4 @@
-# WallpaperMoe
+# MoePlus
 
 ## Rules
 
@@ -33,6 +33,24 @@ satisfies the stated constraints most cheaply.
 Use ASD-STE100 in messages, commit messages, documentation, and code comments.
 Use short sentences. Use active voice. Give one meaning to each sentence.
 Avoid code comments. Use names and structure to explain the code.
+
+---
+
+## Fork rules
+
+Moe+ is a fork of WallpaperMoe (MIT, LeeeeT). Keep the attribution in NOTICE.
+
+1. Persisted user data must survive upgrades. Version the model and write the
+   migration in `data/Upgrade.kt` when a field changes.
+2. The lightweight contract is inviolable. Event-driven draws only. No render
+   loop survives screen-off or invisibility. Decode to target size. Recycle
+   explicitly. Heavy work runs once at prepare time under WorkManager
+   constraints.
+3. Motion playback must pass a real-device spike before feature work builds on
+   it: MediaCodec to ImageReader/HardwareBuffer to RenderNode, with correct
+   screen-off teardown. Emulator GPU does not prove this path.
+4. The app ships empty. User media stays on the device through the folder
+   source. Never commit user media.
 
 ---
 

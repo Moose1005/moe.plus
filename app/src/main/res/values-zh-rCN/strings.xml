@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="action_activate_wallpaper">启用 Wallpaper Moe</string>
+    <string name="action_activate_wallpaper">启用 Moe+</string>
     <string name="action_add_source">添加来源</string>
     <string name="action_back">返回</string>
     <string name="action_cancel">取消</string>

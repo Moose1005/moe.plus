@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="action_activate_wallpaper">Activate Wallpaper Moe</string>
+    <string name="action_activate_wallpaper">Activate Moe+</string>
     <string name="action_add_source">Add a source</string>
     <string name="action_back">Back</string>
     <string name="action_cancel">Cancel</string>
@@ -111,7 +111,7 @@
         <item quantity="other">%1$d subscribers</item>
     </plurals>
 
-    <string name="app_name" translatable="false">Wallpaper Moe</string>
+    <string name="app_name" translatable="false">Moe+</string>
 
     <string name="wallpaper_description">Wallpapers from your sources</string>
 

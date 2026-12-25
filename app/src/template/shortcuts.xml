@@ -6,7 +6,7 @@
         android:shortcutShortLabel="@string/tile_label">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetClass="dev.leeeet.wallpapermoe.NextWallpaperActivity"
+            android:targetClass="dev.moose1005.moeplus.NextWallpaperActivity"
             android:targetPackage="${applicationId}" />
     </shortcut>
 </shortcuts>

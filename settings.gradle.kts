@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "WallpaperMoe"
+rootProject.name = "MoePlus"
 include(":app")

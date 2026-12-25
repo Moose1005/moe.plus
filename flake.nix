@@ -1,5 +1,5 @@
 {
-  description = "Wallpaper Moe - a live wallpaper for Android";
+  description = "Moe+ - a live wallpaper for Android";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -45,7 +45,7 @@
 
       avdConfig = pkgs.writeText "config.ini" ''
         AvdId=${avdName}
-        avd.ini.displayname=Wallpaper Moe
+        avd.ini.displayname=Moe+
         avd.ini.encoding=UTF-8
         abi.type=x86_64
         hw.cpu.arch=x86_64
@@ -120,12 +120,12 @@
         emulator = {
           type = "app";
           program = "${emulator}/bin/moe-emulator";
-          meta.description = "Run the Wallpaper Moe emulator on the host GPU";
+          meta.description = "Run the Moe+ emulator on the host GPU";
         };
         release = {
           type = "app";
           program = "${release}/bin/moe-release";
-          meta.description = "Build and draft a signed Wallpaper Moe release";
+          meta.description = "Build and draft a signed Moe+ release";
         };
       };
 

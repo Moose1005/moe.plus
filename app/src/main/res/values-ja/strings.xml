@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="action_activate_wallpaper">Wallpaper Moe を有効にする</string>
+    <string name="action_activate_wallpaper">Moe+ を有効にする</string>
     <string name="action_add_source">ソースを追加</string>
     <string name="action_back">戻る</string>
     <string name="action_cancel">キャンセル</string>
