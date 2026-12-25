@@ -39,6 +39,7 @@ import dev.moose1005.moeplus.R
 import dev.moose1005.moeplus.model.AppData
 import dev.moose1005.moeplus.model.Appearance
 import dev.moose1005.moeplus.model.Frequency
+import dev.moose1005.moeplus.model.MotionPolicy
 import dev.moose1005.moeplus.model.Screen
 import dev.moose1005.moeplus.service.renderEffect
 import kotlin.math.roundToInt
@@ -83,7 +84,7 @@ fun ScreenPage(screen: Screen, model: MoeViewModel, data: AppData, back: () -> U
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-                    val count = if (screen == Screen.LOCK) 2 else 1
+                    val count = (if (screen == Screen.LOCK) 2 else 1) + 1
                     if (screen == Screen.LOCK) {
                         SwitchItem(
                             title = stringResource(R.string.lock_follow_home),
@@ -98,6 +99,13 @@ fun ScreenPage(screen: Screen, model: MoeViewModel, data: AppData, back: () -> U
                         options = Frequency.entries,
                         selected = feed.frequency,
                         onSelect = { model.setFrequency(screen, it) },
+                        shapes = segment(count - 2, count),
+                    ) { stringResource(it.label) }
+                    ChoiceItem(
+                        title = stringResource(R.string.settings_motion),
+                        options = MotionPolicy.entries,
+                        selected = data.motion(screen),
+                        onSelect = { model.setMotion(screen, it) },
                         shapes = segment(count - 1, count),
                     ) { stringResource(it.label) }
                 }

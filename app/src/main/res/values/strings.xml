@@ -63,6 +63,9 @@
     <string name="settings_brightness">Brightness</string>
     <string name="settings_contrast">Contrast</string>
     <string name="settings_how_often">How often</string>
+    <string name="settings_motion">Motion</string>
+    <string name="motion_animate">Animate</string>
+    <string name="motion_still">Still</string>
     <string name="settings_multiplier_value">%1$s×</string>
     <string name="settings_preview_description">The current wallpaper with these adjustments</string>
     <string name="settings_wallhaven">Wallhaven</string>

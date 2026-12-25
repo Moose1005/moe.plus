@@ -63,6 +63,9 @@
     <string name="settings_brightness">明るさ</string>
     <string name="settings_contrast">コントラスト</string>
     <string name="settings_how_often">変更の頻度</string>
+    <string name="settings_motion">モーション</string>
+    <string name="motion_animate">動画</string>
+    <string name="motion_still">静止</string>
     <string name="settings_multiplier_value">%1$s×</string>
     <string name="settings_preview_description">調整を適用した現在の壁紙</string>
     <string name="settings_wallhaven">Wallhaven</string>

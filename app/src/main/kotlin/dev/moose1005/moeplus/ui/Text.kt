@@ -16,6 +16,7 @@ import dev.moose1005.moeplus.model.CombineMode
 import dev.moose1005.moeplus.model.Frequency
 import dev.moose1005.moeplus.model.Image
 import dev.moose1005.moeplus.model.Kind
+import dev.moose1005.moeplus.model.MotionPolicy
 import dev.moose1005.moeplus.model.Pick
 import dev.moose1005.moeplus.model.PixivFeed
 import dev.moose1005.moeplus.model.PixivRanking
@@ -139,6 +140,12 @@ val Frequency.label: Int
         Frequency.SIX_HOURS -> R.string.interval_6_hours
         Frequency.DAILY -> R.string.interval_24_hours
         Frequency.NEVER -> R.string.interval_never
+    }
+
+val MotionPolicy.label: Int
+    @StringRes get() = when (this) {
+        MotionPolicy.ANIMATE -> R.string.motion_animate
+        MotionPolicy.STILL -> R.string.motion_still
     }
 
 val Problem.label: Int

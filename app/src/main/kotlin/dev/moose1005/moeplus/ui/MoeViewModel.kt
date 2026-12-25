@@ -13,6 +13,7 @@ import dev.moose1005.moeplus.model.AppData
 import dev.moose1005.moeplus.model.Appearance
 import dev.moose1005.moeplus.model.Frequency
 import dev.moose1005.moeplus.model.Image
+import dev.moose1005.moeplus.model.MotionPolicy
 import dev.moose1005.moeplus.model.Placement
 import dev.moose1005.moeplus.model.Recipe
 import dev.moose1005.moeplus.model.Screen
@@ -89,7 +90,9 @@ class MoeViewModel(application: Application) : AndroidViewModel(application) {
         activeState.value = MoeWallpaperService.isActive(getApplication())
     }
 
-    fun file(image: Image): File = graph.blobs.file(image.blob)
+    fun file(image: Image): File = graph.blobs.file(image.motion?.poster ?: image.blob)
+
+    fun media(image: Image): File = graph.blobs.file(image.blob)
 
     fun images(ids: List<String>, data: AppData): List<Image> {
         val known = (data.favorites + data.shown.values.map { it.image } + data.history).associateBy(Image::id) + unfavorited
@@ -122,6 +125,8 @@ class MoeViewModel(application: Application) : AndroidViewModel(application) {
         edit { it.withActiveFeed(screen) { feed -> feed.copy(frequency = frequency) } }
 
     fun setAppearance(screen: Screen, appearance: Appearance) = edit { it.withAppearance(screen, appearance) }
+
+    fun setMotion(screen: Screen, policy: MotionPolicy) = edit { it.withMotion(screen, policy) }
 
     fun setParallax(parallax: Float) = edit { it.copy(parallax = parallax.coerceIn(AppData.PARALLAX)) }
 

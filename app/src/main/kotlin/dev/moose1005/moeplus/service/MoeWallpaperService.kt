@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
@@ -27,6 +28,8 @@ import android.view.SurfaceHolder
 import android.view.animation.PathInterpolator
 import dev.moose1005.moeplus.MoeApp
 import dev.moose1005.moeplus.model.Appearance
+import dev.moose1005.moeplus.model.Motion
+import dev.moose1005.moeplus.model.MotionPolicy
 import dev.moose1005.moeplus.model.Screen
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -112,6 +115,9 @@ class MoeWallpaperService : WallpaperService() {
         val homeAppearance: Appearance,
         val lockAppearance: Appearance,
         val parallax: Float,
+        val motions: Map<String, Motion>,
+        val homeMotion: MotionPolicy,
+        val lockMotion: MotionPolicy,
     ) {
         fun blob(screen: Screen): String? = when (screen) {
             Screen.HOME -> home
@@ -137,7 +143,19 @@ class MoeWallpaperService : WallpaperService() {
         private val failed = HashSet<View>()
         private val tick = Choreographer.FrameCallback { draw() }
         private val watch = Choreographer.FrameCallback { lock(keyguard.isKeyguardLocked, animate = true) }
+        private val motionTick = Choreographer.FrameCallback { playFrame() }
 
+        private class Playback(val view: View, val session: MotionSession, val fps: Int) {
+            var currentBitmap: Bitmap? = null
+            var backBitmap: Bitmap? = null
+            var loopSeen = 0
+            var lastFrameNs = 0L
+            var fadeStartNs = 0L
+        }
+
+        private var playback: Playback? = null
+        private val motionFailed = HashSet<View>()
+        private var motions: Map<String, Motion> = emptyMap()
         private var input: Input? = null
         private var latest: Input? = null
         private var upcoming: Map<Screen, String> = emptyMap()
@@ -181,11 +199,18 @@ class MoeWallpaperService : WallpaperService() {
                             data.homeAppearance,
                             data.lockAppearance,
                             data.parallax,
+                            buildMap {
+                                data.shown.values.forEach { shown -> shown.image.motion?.let { put(shown.image.blob, it) } }
+                                data.prepared.values.forEach { images -> images.forEach { image -> image.motion?.let { put(image.blob, it) } } }
+                            },
+                            data.homeMotion,
+                            data.lockMotion,
                         )
                     }
                     .distinctUntilChanged()
                     .collect {
                         latest = it
+                        motions = it.motions
                         automatic = !power.isInteractive
                         refresh(animate = true)
                     }
@@ -206,6 +231,9 @@ class MoeWallpaperService : WallpaperService() {
             engines -= this
             choreographer.removeFrameCallback(tick)
             choreographer.removeFrameCallback(watch)
+            choreographer.removeFrameCallback(motionTick)
+            playback?.session?.close()
+            playback = null
             scope.cancel()
             frames.values.forEach(::recycle)
             frames.clear()
@@ -217,6 +245,8 @@ class MoeWallpaperService : WallpaperService() {
         override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
             if (width != bounds.width() || height != bounds.height()) {
                 bounds.set(0, 0, width, height)
+                stopPlayback()
+                motionFailed.clear()
                 decoding.values.forEach(Job::cancel)
                 decoding.clear()
                 back.discardDisplayList()
@@ -237,6 +267,7 @@ class MoeWallpaperService : WallpaperService() {
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
             ready = false
             choreographer.removeFrameCallback(tick)
+            stopPlayback()
         }
 
         override fun onVisibilityChanged(visible: Boolean) {
@@ -244,6 +275,7 @@ class MoeWallpaperService : WallpaperService() {
                 lock(keyguard.isKeyguardLocked, animate = false)
             } else {
                 choreographer.removeFrameCallback(watch)
+                stopPlayback()
                 refresh()
             }
         }
@@ -262,14 +294,19 @@ class MoeWallpaperService : WallpaperService() {
         fun lock(locked: Boolean, animate: Boolean) {
             choreographer.removeFrameCallback(watch)
             if (locked && isVisible && power.isInteractive) choreographer.postFrameCallback(watch)
-            if (this.locked == locked) return
+            if (this.locked == locked) {
+                syncPlayback()
+                return
+            }
             this.locked = locked
             retarget(animate)
+            syncPlayback()
         }
 
         fun refresh(animate: Boolean = false) {
             adopt()
             retarget(animate)
+            syncPlayback()
         }
 
         private fun extra(screen: Screen, input: Input): Float = if (screen == Screen.HOME) input.parallax else 0f
@@ -318,6 +355,7 @@ class MoeWallpaperService : WallpaperService() {
             }
             startedAt = System.nanoTime()
             draw()
+            syncPlayback()
         }
 
         private fun decode(view: View) {
@@ -326,7 +364,8 @@ class MoeWallpaperService : WallpaperService() {
             val height = bounds.height()
             decoding[view] = scope.launch {
                 val frame = try {
-                    decodeFrame(graph.blobs.file(view.blob), width, height, view.extra, view.rtl)
+                    val blob = motions[view.blob]?.poster ?: view.blob
+                    decodeFrame(graph.blobs.file(blob), width, height, view.extra, view.rtl)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -413,6 +452,25 @@ class MoeWallpaperService : WallpaperService() {
 
         private fun render(canvas: Canvas, target: Scene, fraction: Float) {
             canvas.drawColor(BACKDROP)
+            val pb = playback
+            val moving = pb?.currentBitmap
+            if (pb != null && moving != null && pb.view == target.view && fraction >= 1f) {
+                val loop = pb.backBitmap
+                if (loop != null) {
+                    val elapsed = (System.nanoTime() - pb.fadeStartNs) / 1_000_000
+                    val fade = (elapsed.toFloat() / LOOP_FADE_MS).coerceIn(0f, 1f)
+                    if (fade < 1f) {
+                        recordMotion(canvas, back, target.view, loop, target.appearance, 1f)
+                        recordMotion(canvas, front, target.view, moving, target.appearance, EASING.getInterpolation(fade))
+                        return
+                    }
+                    pb.session.releaseLoop()
+                    pb.backBitmap = null
+                    back.discardDisplayList()
+                }
+                recordMotion(canvas, front, target.view, moving, target.appearance, 1f)
+                return
+            }
             val start = from
             when {
                 start == null || fraction >= 1f || start == target -> layer(canvas, front, target.view, target.appearance, 1f)
@@ -423,6 +481,91 @@ class MoeWallpaperService : WallpaperService() {
                     layer(canvas, front, target.view, target.appearance, fraction)
                 }
             }
+        }
+
+        private fun shouldPlay(view: View): Boolean {
+            val input = input ?: return false
+            val policy = if (screen == Screen.LOCK) input.lockMotion else input.homeMotion
+            return ready && isVisible && power.isInteractive && !displayDark() &&
+                policy == MotionPolicy.ANIMATE && view in frames && view !in motionFailed && view.blob in motions
+        }
+
+        private fun syncPlayback() {
+            val view = to?.view
+            if (view != null && shouldPlay(view)) {
+                if (playback?.view != view) startPlayback(view)
+            } else {
+                stopPlayback()
+            }
+        }
+
+        private fun startPlayback(view: View) {
+            stopPlayback()
+            val motion = motions[view.blob] ?: return
+            if (motion.rotation != 0) {
+                motionFailed += view
+                return
+            }
+            val session = try {
+                MotionSession(graph.blobs.file(view.blob), motion.rotation)
+            } catch (e: Exception) {
+                Log.w(TAG, "The motion wallpaper cannot be played", e)
+                motionFailed += view
+                return
+            }
+            playback = Playback(view, session, motion.fps.coerceIn(1, MAX_FPS))
+            choreographer.postFrameCallback(motionTick)
+        }
+
+        private fun stopPlayback() {
+            val pb = playback ?: return
+            playback = null
+            choreographer.removeFrameCallback(motionTick)
+            pb.session.close()
+            back.discardDisplayList()
+            if (ready) draw()
+        }
+
+        private fun playFrame() {
+            val pb = playback ?: return
+            if (to?.view != pb.view || !shouldPlay(pb.view)) {
+                stopPlayback()
+                return
+            }
+            choreographer.postFrameCallback(motionTick)
+            if (duration > 0 && (System.nanoTime() - startedAt) / 1_000_000 < duration) return
+            if (pb.session.failed) {
+                motionFailed += pb.view
+                stopPlayback()
+                return
+            }
+            val now = System.nanoTime()
+            if (now - pb.lastFrameNs < 1_000_000_000L / pb.fps) return
+            pb.lastFrameNs = now
+            val fresh = pb.session.frame()
+            if (fresh != null) pb.currentBitmap = fresh
+            if (pb.session.loopCount != pb.loopSeen) {
+                pb.loopSeen = pb.session.loopCount
+                pb.backBitmap = pb.session.loopBitmap()
+                pb.fadeStartNs = now
+            }
+            if (pb.currentBitmap == null) return
+            if (fresh == null && pb.backBitmap == null) return
+            draw()
+        }
+
+        private fun recordMotion(canvas: Canvas, node: RenderNode, view: View, bitmap: Bitmap, appearance: Appearance, alpha: Float) {
+            val width = bounds.width() * (1f + view.extra)
+            val left = bounds.width() * view.extra * (offset ?: if (view.rtl) 1f else 0f)
+            area.set(-left, 0f, width - left, bounds.height().toFloat())
+            val crop = coverCrop(bitmap.width, bitmap.height, area.width().toInt(), area.height().toInt())
+            val source = Rect(crop.area.left, crop.area.top, crop.area.right, crop.area.bottom)
+            node.setPosition(bounds)
+            node.beginRecording().drawBitmap(bitmap, source, area, paint)
+            node.endRecording()
+            node.setRenderEffect(appearance.renderEffect(bounds.width()))
+            node.alpha = alpha
+            canvas.drawRenderNode(node)
         }
 
         private fun layer(canvas: Canvas, node: RenderNode, view: View?, appearance: Appearance, alpha: Float) {
@@ -457,6 +600,8 @@ class MoeWallpaperService : WallpaperService() {
     companion object {
         private const val TAG = "MoePlus"
         private const val TRANSITION_MS = 450L
+        private const val LOOP_FADE_MS = 300L
+        private const val MAX_FPS = 30
         private val EASING = PathInterpolator(0.2f, 0f, 0f, 1f)
         private val DARK_STATES = setOf(Display.STATE_OFF, Display.STATE_DOZE, Display.STATE_DOZE_SUSPEND, Display.STATE_ON_SUSPEND)
 
