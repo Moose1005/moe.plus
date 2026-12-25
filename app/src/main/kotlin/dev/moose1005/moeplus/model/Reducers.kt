@@ -1,11 +1,16 @@
 package dev.moose1005.moeplus.model
 
 fun AppData.blobs(): Set<String> = buildSet {
-    shown.values.forEach { add(it.image.blob) }
-    prepared.values.forEach { images -> images.forEach { add(it.blob) } }
-    history.forEach { add(it.blob) }
-    favorites.forEach { add(it.blob) }
-    states.values.forEach { state -> state.saved.forEach { add(it.image.blob) } }
+    shown.values.forEach { add(it.image) }
+    prepared.values.forEach { images -> images.forEach { add(it) } }
+    history.forEach { add(it) }
+    favorites.forEach { add(it) }
+    states.values.forEach { state -> state.saved.forEach { add(it.image) } }
+}
+
+private fun MutableSet<String>.add(image: Image) {
+    add(image.blob)
+    image.motion?.poster?.let { add(it) }
 }
 
 fun AppData.normalized(): AppData {
@@ -71,6 +76,11 @@ fun AppData.withActiveFeed(screen: Screen, change: (Feed) -> Feed): AppData =
 fun AppData.withAppearance(screen: Screen, appearance: Appearance): AppData = when (screen) {
     Screen.HOME -> copy(homeAppearance = appearance)
     Screen.LOCK -> copy(lockAppearance = appearance)
+}
+
+fun AppData.withMotion(screen: Screen, policy: MotionPolicy): AppData = when (screen) {
+    Screen.HOME -> copy(homeMotion = policy)
+    Screen.LOCK -> copy(lockMotion = policy)
 }
 
 fun AppData.withNext(screen: Screen, image: Image): AppData =

@@ -58,4 +58,51 @@ class BlobsTest {
         assertTrue(fixture.blobs.file(pinned.blob).isFile)
         assertFalse(fixture.blobs.file(unused.blob).isFile)
     }
+
+    private fun motionBlobs(probe: VideoProbe) =
+        Blobs(root, { Bounds("image/webp", 720, 1280) }, probe)
+
+    private val clipProbe = object : VideoProbe {
+        override fun info(file: java.io.File) = VideoInfo("video/mp4", 720, 1280, 5000, 30, 0)
+        override fun poster(file: java.io.File, info: VideoInfo) = byteArrayOf(9, 9, 9)
+    }
+
+    @Test
+    fun `a motion install stores the video and its poster and pins both`() {
+        val blobs = motionBlobs(clipProbe)
+        val pins = blobs.pins()
+        val motion = runBlocking { blobs.installMotion(pins, "video".byteInputStream()) }
+        assertEquals("video/mp4", motion.video.mime)
+        assertEquals(720, motion.video.width)
+        assertTrue(blobs.file(motion.video.hash).isFile)
+        assertTrue(blobs.file(motion.poster.hash).isFile)
+        blobs.release(pins, emptySet())
+        assertFalse(blobs.file(motion.video.hash).isFile)
+        assertFalse(blobs.file(motion.poster.hash).isFile)
+    }
+
+    @Test
+    fun `a sideways video reports display dimensions`() {
+        val probe = object : VideoProbe {
+            override fun info(file: java.io.File) = VideoInfo("video/mp4", 1280, 720, 5000, 30, 90)
+            override fun poster(file: java.io.File, info: VideoInfo) = byteArrayOf(9)
+        }
+        val blobs = motionBlobs(probe)
+        val motion = runBlocking { blobs.installMotion(blobs.pins(), "video".byteInputStream()) }
+        assertEquals(720, motion.video.width)
+        assertEquals(1280, motion.video.height)
+        assertEquals(90, motion.info.rotation)
+    }
+
+    @Test
+    fun `a file that is not a video leaves nothing behind`() {
+        val probe = object : VideoProbe {
+            override fun info(file: java.io.File): VideoInfo? = null
+            override fun poster(file: java.io.File, info: VideoInfo): ByteArray? = null
+        }
+        val blobs = motionBlobs(probe)
+        assertThrows(IOException::class.java) { runBlocking { blobs.installMotion(blobs.pins(), "nope".byteInputStream()) } }
+        assertEquals(listOf("tmp"), root.list()?.toList())
+        assertEquals(0, java.io.File(root, "tmp").list()?.size)
+    }
 }

@@ -7,6 +7,7 @@ import dev.moose1005.moeplus.data.Store
 import dev.moose1005.moeplus.model.Candidate
 import dev.moose1005.moeplus.model.CombineMode
 import dev.moose1005.moeplus.model.Image
+import dev.moose1005.moeplus.model.Motion
 import dev.moose1005.moeplus.model.Pick
 import dev.moose1005.moeplus.model.Provider
 import dev.moose1005.moeplus.model.Recipe
@@ -161,12 +162,25 @@ class Sampler(
 
     private suspend fun folder(source: Source, recipe: Recipe.Folder, request: Request): Image {
         val entries = try {
-            folders.images(recipe.treeUri.toUri())
+            folders.media(recipe.treeUri.toUri())
         } catch (e: SecurityException) {
             throw SampleException(Failure.FolderDenied, e)
         }
         if (entries.isEmpty()) throw SampleException(Failure.Empty(Provider.FOLDER))
         val entry = entries[pick(source.id, entries.size, recipe.pick)]
+        if (entry.mime.startsWith("video/")) {
+            val motion = try {
+                folders.open(entry.uri)?.use { blobs.installMotion(request.pins, it) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                throw SampleException(Failure.Download(Provider.FOLDER), e)
+            } ?: throw SampleException(Failure.Download(Provider.FOLDER))
+            return image(
+                "folder:${entry.id}", motion.video, Provider.FOLDER, title = entry.name,
+                motion = Motion(motion.poster.hash, motion.info.durationMs, motion.info.fps, motion.info.rotation),
+            )
+        }
         val blob = try {
             folders.open(entry.uri)?.use { blobs.install(request.pins, it) }
         } catch (e: CancellationException) {
@@ -240,7 +254,8 @@ class Sampler(
     }
 
     private fun held(image: Image, request: Request): Image =
-        if (blobs.hold(request.pins, image.blob)) image else throw SampleException(Failure.Unexpected)
+        if (blobs.hold(request.pins, image.blob) && (image.motion == null || blobs.hold(request.pins, image.motion.poster))) image
+        else throw SampleException(Failure.Unexpected)
 
     private suspend fun download(url: String, request: Request, provider: Provider, headers: Map<String, String> = emptyMap()): Blob = try {
         http.download(url.toHttpUrl(), blobs, request.pins, headers)
@@ -280,7 +295,8 @@ class Sampler(
         pageUrl: String? = null,
         artist: String? = null,
         artistUrl: String? = null,
-    ) = Image(id, blob.hash, blob.mime, blob.width, blob.height, blob.bytes, provider, title, pageUrl, artist, artistUrl)
+        motion: Motion? = null,
+    ) = Image(id, blob.hash, blob.mime, blob.width, blob.height, blob.bytes, provider, title, pageUrl, artist, artistUrl, motion)
 
     private fun image(id: String, blob: Blob, provider: Provider, candidate: Candidate) =
         image(id, blob, provider, candidate.title, candidate.pageUrl, candidate.artist, candidate.artistUrl)

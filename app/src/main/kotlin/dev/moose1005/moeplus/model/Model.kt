@@ -22,7 +22,19 @@ data class Image(
     val pageUrl: String? = null,
     val artist: String? = null,
     val artistUrl: String? = null,
+    val motion: Motion? = null,
 )
+
+@Serializable
+data class Motion(
+    val poster: String,
+    val durationMs: Long,
+    val fps: Int,
+    val rotation: Int = 0,
+)
+
+@Serializable
+enum class MotionPolicy { ANIMATE, STILL }
 
 @Serializable
 enum class Frequency(val minutes: Long?) {
@@ -65,6 +77,8 @@ data class AppData(
     val lock: Feed? = null,
     val homeAppearance: Appearance = Appearance(),
     val lockAppearance: Appearance = Appearance(),
+    val homeMotion: MotionPolicy = MotionPolicy.ANIMATE,
+    val lockMotion: MotionPolicy = MotionPolicy.STILL,
     val parallax: Float = 0f,
     val unmeteredOnly: Boolean = false,
     val wallhavenKey: String = "",
@@ -95,6 +109,11 @@ data class AppData(
     fun appearance(screen: Screen): Appearance = when (screen) {
         Screen.HOME -> homeAppearance
         Screen.LOCK -> lockAppearance
+    }
+
+    fun motion(screen: Screen): MotionPolicy = when (screen) {
+        Screen.HOME -> homeMotion
+        Screen.LOCK -> lockMotion
     }
 
     fun isFavorite(image: Image): Boolean = favorites.any { it.id == image.id }
