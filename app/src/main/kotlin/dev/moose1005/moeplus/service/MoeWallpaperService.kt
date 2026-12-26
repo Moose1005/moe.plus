@@ -514,6 +514,7 @@ class MoeWallpaperService : WallpaperService() {
                 return
             }
             playback = Playback(view, session, motion.fps.coerceIn(1, MAX_FPS), restarted)
+            Log.d(TAG, "Motion playback start: ${view.blob.take(8)}")
             choreographer.postFrameCallback(motionTick)
         }
 

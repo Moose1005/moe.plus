@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
+import android.webkit.MimeTypeMap
 import java.io.InputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -29,10 +30,11 @@ class Folders(private val context: Context) {
                 while (cursor.moveToNext() && found.size < MAX_MEDIA) {
                     val id = cursor.getString(0)
                     val name = cursor.getString(1).orEmpty()
-                    val mime = cursor.getString(2).orEmpty()
+                    val reported = cursor.getString(2).orEmpty()
+                    val mime = mediaMime(reported, name)
                     when {
                         mime == Document.MIME_TYPE_DIR -> if (depth < MAX_DEPTH) pending += id to depth + 1
-                        mime.startsWith("image/") || mime in VIDEO_MIMES ->
+                        mime != null ->
                             found += Entry(DocumentsContract.buildDocumentUriUsingTree(tree, id), id, name, mime)
                     }
                 }
@@ -42,9 +44,17 @@ class Folders(private val context: Context) {
     }
 
     fun open(uri: Uri): InputStream? = context.contentResolver.openInputStream(uri)
+
+    private fun mediaMime(reported: String, name: String): String? {
+        if (reported == Document.MIME_TYPE_DIR) return reported
+        if (reported.startsWith("image/") || reported.startsWith("video/")) return reported
+        val extension = name.substringAfterLast('.', "").lowercase()
+        val mapped = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension) ?: return null
+        return mapped.takeIf { it.startsWith("image/") || it.startsWith("video/") }
+    }
+
     private companion object {
         const val MAX_MEDIA = 5000
         const val MAX_DEPTH = 4
-        val VIDEO_MIMES = setOf("video/mp4", "video/webm")
     }
 }

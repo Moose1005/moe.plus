@@ -61,6 +61,7 @@ class MotionSession(file: File, val rotation: Int) : AutoCloseable {
         codec.start()
         extractor.selectTrack(track)
         worker = thread(name = "moe-motion", isDaemon = true) { decodeLoop() }
+        Log.i(TAG, "Motion session open: ${file.name} ${width}x$height")
     }
 
     fun frame(): Bitmap? {
@@ -132,6 +133,7 @@ class MotionSession(file: File, val rotation: Int) : AutoCloseable {
                     if (end && running) {
                         pendingLoop = true
                         anchorPtsUs = -1
+                        Log.d(TAG, "Motion loop restart")
                         extractor.seekTo(0, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
                         try {
                             codec.flush()
@@ -166,6 +168,7 @@ class MotionSession(file: File, val rotation: Int) : AutoCloseable {
     override fun close() {
         if (!running) return
         running = false
+        Log.d(TAG, "Motion session close")
         worker.join(JOIN_MS)
         try {
             codec.stop()

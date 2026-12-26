@@ -1,5 +1,6 @@
 package dev.moose1005.moeplus.source
 
+import android.util.Log
 import androidx.core.net.toUri
 import dev.moose1005.moeplus.data.Blob
 import dev.moose1005.moeplus.data.Blobs
@@ -167,27 +168,33 @@ class Sampler(
             throw SampleException(Failure.FolderDenied, e)
         }
         if (entries.isEmpty()) throw SampleException(Failure.Empty(Provider.FOLDER))
-        val entry = entries[pick(source.id, entries.size, recipe.pick)]
-        if (entry.mime.startsWith("video/")) {
-            val motion = try {
-                folders.open(entry.uri)?.use { blobs.installMotion(request.pins, it) }
+        val start = pick(source.id, entries.size, recipe.pick)
+        var lastError: Exception? = null
+        for (attempt in 0 until minOf(entries.size, FOLDER_ATTEMPTS)) {
+            val entry = entries[(start + attempt) % entries.size]
+            try {
+                return ingest(entry, request)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                throw SampleException(Failure.Download(Provider.FOLDER), e)
-            } ?: throw SampleException(Failure.Download(Provider.FOLDER))
+                lastError = e
+                Log.w("MoePlus", "The folder entry cannot be used: ${entry.name}", e)
+            }
+        }
+        throw SampleException(Failure.Download(Provider.FOLDER), lastError)
+    }
+
+    private suspend fun ingest(entry: Folders.Entry, request: Request): Image {
+        if (entry.mime.startsWith("video/")) {
+            val motion = folders.open(entry.uri)?.use { blobs.installMotion(request.pins, it) }
+                ?: throw IOException("The folder entry cannot be opened")
             return image(
                 "folder:${entry.id}", motion.video, Provider.FOLDER, title = entry.name,
                 motion = Motion(motion.poster.hash, motion.info.durationMs, motion.info.fps, motion.info.rotation),
             )
         }
-        val blob = try {
-            folders.open(entry.uri)?.use { blobs.install(request.pins, it) }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            throw SampleException(Failure.Download(Provider.FOLDER), e)
-        } ?: throw SampleException(Failure.Download(Provider.FOLDER))
+        val blob = folders.open(entry.uri)?.use { blobs.install(request.pins, it) }
+            ?: throw IOException("The folder entry cannot be opened")
         return image("folder:${entry.id}", blob, Provider.FOLDER, title = entry.name)
     }
 
@@ -303,6 +310,7 @@ class Sampler(
 
     private companion object {
         const val MAX_DEPTH = 16
+        const val FOLDER_ATTEMPTS = 8
         const val PIXIV_PAGES = 20
     }
 }
