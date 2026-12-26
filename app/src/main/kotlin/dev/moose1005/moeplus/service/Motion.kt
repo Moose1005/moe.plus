@@ -86,11 +86,17 @@ class MotionSession(file: File, val rotation: Int) : AutoCloseable {
         previous = current
         current = image
         lastFrameNs = System.nanoTime()
-        return Bitmap.wrapHardwareBuffer(image.hardwareBuffer ?: return null, ColorSpace.get(ColorSpace.Named.SRGB))
+        return wrap(image)
     }
 
-    fun loopBitmap(): Bitmap? =
-        loopHold?.hardwareBuffer?.let { Bitmap.wrapHardwareBuffer(it, ColorSpace.get(ColorSpace.Named.SRGB)) }
+    fun loopBitmap(): Bitmap? = loopHold?.let { wrap(it) }
+
+    private fun wrap(image: android.media.Image): Bitmap? {
+        val buffer = image.hardwareBuffer ?: return null
+        val bitmap = Bitmap.wrapHardwareBuffer(buffer, ColorSpace.get(ColorSpace.Named.SRGB))
+        buffer.close()
+        return bitmap
+    }
 
     fun releaseLoop() {
         loopHold?.close()
@@ -137,7 +143,6 @@ class MotionSession(file: File, val rotation: Int) : AutoCloseable {
                         extractor.seekTo(0, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
                         try {
                             codec.flush()
-                            codec.start()
                         } catch (e: Exception) {
                             Log.w(TAG, "Motion flush failed; the decoder is recreated", e)
                             recreateCodec()
@@ -186,7 +191,7 @@ class MotionSession(file: File, val rotation: Int) : AutoCloseable {
 
     private companion object {
         const val TAG = "MoePlus"
-        const val MAX_IMAGES = 4
+        const val MAX_IMAGES = 6
         const val TIMEOUT_US = 10_000L
         const val JOIN_MS = 500L
         const val MAX_PARK_NS = 100_000_000L

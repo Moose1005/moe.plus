@@ -31,7 +31,10 @@ class Folders(private val context: Context) {
                     val id = cursor.getString(0)
                     val name = cursor.getString(1).orEmpty()
                     val reported = cursor.getString(2).orEmpty()
-                    val mime = mediaMime(reported, name)
+                    var mime = mediaMime(reported, name)
+                    if (mime == null && reported != Document.MIME_TYPE_DIR) {
+                        mime = sniff(DocumentsContract.buildDocumentUriUsingTree(tree, id))
+                    }
                     when {
                         mime == Document.MIME_TYPE_DIR -> if (depth < MAX_DEPTH) pending += id to depth + 1
                         mime != null ->
@@ -51,6 +54,26 @@ class Folders(private val context: Context) {
         val extension = name.substringAfterLast('.', "").lowercase()
         val mapped = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension) ?: return null
         return mapped.takeIf { it.startsWith("image/") || it.startsWith("video/") }
+    }
+
+    private fun sniff(uri: Uri): String? {
+        val head = ByteArray(16)
+        val read = try {
+            context.contentResolver.openInputStream(uri)?.use { it.read(head) } ?: -1
+        } catch (e: Exception) {
+            -1
+        }
+        if (read < 12) return null
+        fun at(i: Int, vararg bytes: Int) = bytes.withIndex().all { (o, b) -> head[i + o] == b.toByte() }
+        return when {
+            at(0, 0xFF, 0xD8) -> "image/jpeg"
+            at(0, 0x89, 0x50, 0x4E, 0x47) -> "image/png"
+            at(0, 0x47, 0x49, 0x46, 0x38) -> "image/gif"
+            at(0, 0x52, 0x49, 0x46, 0x46) && at(8, 0x57, 0x45, 0x42, 0x50) -> "image/webp"
+            at(4, 0x66, 0x74, 0x79, 0x70) -> "video/mp4"
+            at(0, 0x1A, 0x45, 0xDF, 0xA3) -> "video/webm"
+            else -> null
+        }
     }
 
     private companion object {
