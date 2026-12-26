@@ -105,7 +105,7 @@ class MoeWallpaperService : WallpaperService() {
 
     private data class View(val blob: String, val extra: Float, val rtl: Boolean)
 
-    private class Playback(val view: View, val session: MotionSession, val fps: Int) {
+    private class Playback(val view: View, val session: MotionSession, val fps: Int, var restarted: Boolean = false) {
         var currentBitmap: Bitmap? = null
         var backBitmap: Bitmap? = null
         var loopSeen = 0
@@ -499,7 +499,7 @@ class MoeWallpaperService : WallpaperService() {
             }
         }
 
-        private fun startPlayback(view: View) {
+        private fun startPlayback(view: View, restarted: Boolean = false) {
             stopPlayback()
             val motion = motions[view.blob] ?: return
             if (motion.rotation != 0) {
@@ -513,7 +513,7 @@ class MoeWallpaperService : WallpaperService() {
                 motionFailed += view
                 return
             }
-            playback = Playback(view, session, motion.fps.coerceIn(1, MAX_FPS))
+            playback = Playback(view, session, motion.fps.coerceIn(1, MAX_FPS), restarted)
             choreographer.postFrameCallback(motionTick)
         }
 
@@ -540,10 +540,25 @@ class MoeWallpaperService : WallpaperService() {
                 return
             }
             val now = System.nanoTime()
+            if (now - pb.session.lastFrameNs > STALL_MS) {
+                if (pb.restarted) {
+                    Log.w(TAG, "The motion wallpaper stalled twice; the poster stays")
+                    motionFailed += pb.view
+                    stopPlayback()
+                } else {
+                    Log.w(TAG, "The motion wallpaper stalled; the session restarts")
+                    stopPlayback()
+                    startPlayback(pb.view, restarted = true)
+                }
+                return
+            }
             if (now - pb.lastFrameNs < 1_000_000_000L / pb.fps) return
             pb.lastFrameNs = now
             val fresh = pb.session.frame()
-            if (fresh != null) pb.currentBitmap = fresh
+            if (fresh != null) {
+                pb.currentBitmap = fresh
+                pb.restarted = false
+            }
             if (pb.session.loopCount != pb.loopSeen) {
                 pb.loopSeen = pb.session.loopCount
                 pb.backBitmap = pb.session.loopBitmap()
@@ -602,6 +617,7 @@ class MoeWallpaperService : WallpaperService() {
         private const val TRANSITION_MS = 450L
         private const val LOOP_FADE_MS = 300L
         private const val MAX_FPS = 30
+        private const val STALL_MS = 2_500_000_000L
         private val EASING = PathInterpolator(0.2f, 0f, 0f, 1f)
         private val DARK_STATES = setOf(Display.STATE_OFF, Display.STATE_DOZE, Display.STATE_DOZE_SUSPEND, Display.STATE_ON_SUSPEND)
 

@@ -8,7 +8,9 @@ import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaExtractor
 import android.media.MediaFormat
+import android.util.Log
 import java.io.File
+import java.util.concurrent.locks.LockSupport
 import kotlin.concurrent.thread
 
 class MotionSession(file: File, val rotation: Int) : AutoCloseable {
@@ -28,19 +30,25 @@ class MotionSession(file: File, val rotation: Int) : AutoCloseable {
 
     private val extractor = MediaExtractor()
     private val reader: ImageReader
-    private val codec: MediaCodec
+    private var codec: MediaCodec
+    private val mime: String
+    private val format: MediaFormat
     private val worker: Thread
     private var current: android.media.Image? = null
     private var previous: android.media.Image? = null
     private var loopHold: android.media.Image? = null
+
+    @Volatile
+    var lastFrameNs = System.nanoTime()
+        private set
 
     init {
         extractor.setDataSource(file.path)
         val track = (0 until extractor.trackCount).firstOrNull {
             extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true
         } ?: throw IllegalArgumentException("The file has no video track")
-        val format = extractor.getTrackFormat(track)
-        val mime = format.getString(MediaFormat.KEY_MIME) ?: throw IllegalArgumentException("The video track has no codec")
+        format = extractor.getTrackFormat(track)
+        mime = format.getString(MediaFormat.KEY_MIME) ?: throw IllegalArgumentException("The video track has no codec")
         val width = format.getInteger(MediaFormat.KEY_WIDTH)
         val height = format.getInteger(MediaFormat.KEY_HEIGHT)
         reader = ImageReader.newInstance(
@@ -76,6 +84,7 @@ class MotionSession(file: File, val rotation: Int) : AutoCloseable {
         if (previous != null && previous !== loopHold) previous?.close()
         previous = current
         current = image
+        lastFrameNs = System.nanoTime()
         return Bitmap.wrapHardwareBuffer(image.hardwareBuffer ?: return null, ColorSpace.get(ColorSpace.Named.SRGB))
     }
 
@@ -90,6 +99,8 @@ class MotionSession(file: File, val rotation: Int) : AutoCloseable {
     private fun decodeLoop() {
         val info = MediaCodec.BufferInfo()
         var inputDone = false
+        var anchorPtsUs = -1L
+        var anchorNs = 0L
         try {
             while (running) {
                 if (!inputDone) {
@@ -109,19 +120,47 @@ class MotionSession(file: File, val rotation: Int) : AutoCloseable {
                 val index = codec.dequeueOutputBuffer(info, TIMEOUT_US)
                 if (index >= 0) {
                     val end = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+                    if (!end) {
+                        if (anchorPtsUs < 0) {
+                            anchorPtsUs = info.presentationTimeUs
+                            anchorNs = System.nanoTime()
+                        }
+                        val waitNs = anchorNs + (info.presentationTimeUs - anchorPtsUs) * 1000 - System.nanoTime()
+                        if (waitNs > 0) LockSupport.parkNanos(minOf(waitNs, MAX_PARK_NS))
+                    }
                     codec.releaseOutputBuffer(index, true)
                     if (end && running) {
                         pendingLoop = true
+                        anchorPtsUs = -1
                         extractor.seekTo(0, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-                        codec.flush()
-                        codec.start()
+                        try {
+                            codec.flush()
+                            codec.start()
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Motion flush failed; the decoder is recreated", e)
+                            recreateCodec()
+                        }
                         inputDone = false
                     }
                 }
             }
         } catch (e: Exception) {
-            if (running) failed = true
+            if (running) {
+                Log.w(TAG, "Motion decode failed", e)
+                failed = true
+            }
         }
+    }
+
+    private fun recreateCodec() {
+        try {
+            codec.release()
+        } catch (e: Exception) {
+            Unit
+        }
+        codec = MediaCodec.createDecoderByType(mime)
+        codec.configure(format, reader.surface, null, 0)
+        codec.start()
     }
 
     override fun close() {
@@ -143,8 +182,10 @@ class MotionSession(file: File, val rotation: Int) : AutoCloseable {
     }
 
     private companion object {
+        const val TAG = "MoePlus"
         const val MAX_IMAGES = 4
         const val TIMEOUT_US = 10_000L
         const val JOIN_MS = 500L
+        const val MAX_PARK_NS = 100_000_000L
     }
 }
